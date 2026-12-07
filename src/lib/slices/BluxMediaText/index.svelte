@@ -39,8 +39,8 @@
   <div class="blux-media-text__text">
     {#if isFilled.richText(slice.primary.title)}<PrismicRichText field={slice.primary.title} />{/if}
     {#if isFilled.richText(slice.primary.body)}<PrismicRichText field={slice.primary.body} />{/if}
-    {#if isFilled.link(slice.primary.link)}<PrismicLink field={slice.primary.link}
-        >{slice.primary.link_label || "Learn more"}</PrismicLink
-      >{/if}
+    {#if isFilled.link(slice.primary.link)}<PrismicLink field={slice.primary.link}>
+        {slice.primary.link_label || "Learn more"}
+      </PrismicLink>{/if}
   </div>
 </div>
