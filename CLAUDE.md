@@ -29,6 +29,17 @@ checkout with no `node_modules` (a fresh worktree) commits unformatted, with a
 parse blocks the commit; fix the syntax error rather than reaching for
 `--no-verify` (cherry-picked from reddoor-starter#169).
 
+The same hook first scans the staged changes for secrets with gitleaks
+(`scripts/hooks/gitleaks-staged.sh`, config `.gitleaks.toml`). It fetches a
+pinned gitleaks release into `~/.cache/reddoor-gitleaks` on first use and
+checks its sha256. A possible secret blocks the commit, with the value
+withheld. Move it to an environment variable; never `--no-verify` past it. If
+it is public by design, add its `Fingerprint` line to `.gitleaksignore`.
+Offline, or on an unknown platform, the hook says it did not scan and lets the
+commit through. CI runs the same scan. `.gitleaks.toml` is a copy of the
+fleet allowlist in reddoorla/.github's `ci.yml`, so keep the two in step
+(cherry-picked from reddoor-starter#260).
+
 In a Claude cloud session, `.claude/hooks/cloud-session-setup.sh` (registered
 in the tracked `.claude/settings.json`) runs on startup and resume and only
 when `CLAUDE_CODE_REMOTE=true`. It puts `.nvmrc`'s Node on `PATH`, installs
