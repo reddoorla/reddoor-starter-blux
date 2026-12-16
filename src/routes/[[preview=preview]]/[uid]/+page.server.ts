@@ -13,6 +13,10 @@ import { createClient, isFrozenSite, isPlaceholderRepo } from "$lib/prismicio";
 export async function load({ params, fetch, cookies }) {
   if (params.uid === "home") redirect(308, "/");
 
+  // An unconfigured template answers 404 rather than asking a repository
+  // that does not exist (Prismic answers RepositoryNotFoundError, a 500 below).
+  if (isPlaceholderRepo) error(404, "Page not found");
+
   const client = createClient({ fetch, cookies });
 
   // A frozen Blux page (committed template artifact + published frozen_page doc)
@@ -20,18 +24,16 @@ export async function load({ params, fetch, cookies }) {
   const frozen = await resolveFrozen(client, params.uid);
   if (frozen) return frozen;
 
-  try {
-    // Native `page` or Blux-migrated `catalog_page` — a repo has only one.
-    const page = await getPageDoc(client, params.uid);
+  // Native `page` or Blux-migrated `catalog_page` — a repo has only one. Only a
+  // miss is a 404; an outage rejects and answers 5xx (see getPageDoc).
+  const page = await getPageDoc(client, params.uid);
+  if (!page) error(404, "Page not found");
 
-    // Entity documents for any blux_collection slices on this page — slices
-    // never fetch; SliceZone hands these down as context.collections.
-    const collections = await loadCollections(client, collectionTypesOf(page.data.slices as never));
+  // Entity documents for any blux_collection slices on this page — slices
+  // never fetch; SliceZone hands these down as context.collections.
+  const collections = await loadCollections(client, collectionTypesOf(page.data.slices as never));
 
-    return { page, collections, ...pageMeta(page) };
-  } catch {
-    error(404, "Page not found");
-  }
+  return { page, collections, ...pageMeta(page) };
 }
 
 export async function entries() {

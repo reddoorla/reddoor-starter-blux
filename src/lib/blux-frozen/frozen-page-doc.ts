@@ -1,3 +1,4 @@
+import { isMissingDoc } from "../blux-catalog/page-doc";
 import type { FrozenDocSlot } from "./from-doc";
 
 // A migrated Blux page lives in Prismic as a `frozen_page` document — the same
@@ -28,8 +29,9 @@ type FrozenReadClient = {
 };
 
 /**
- * Resolve a `frozen_page` doc by uid, or `null` on any miss — including a repo
- * that has no `frozen_page` type at all (querying it just misses). Never throws.
+ * Resolve a `frozen_page` doc by uid, or `null` on a miss, including a repo
+ * that has never published a `frozen_page` (see `isMissingDoc`). Any other
+ * error rejects, so an outage is not read as "no frozen page".
  */
 export async function getFrozenPageDoc(
   client: FrozenReadClient,
@@ -37,7 +39,8 @@ export async function getFrozenPageDoc(
 ): Promise<FrozenPageDoc | null> {
   try {
     return (await client.getByUID(FROZEN_PAGE_TYPE, uid)) as FrozenPageDoc;
-  } catch {
-    return null;
+  } catch (err) {
+    if (isMissingDoc(err, FROZEN_PAGE_TYPE)) return null;
+    throw err;
   }
 }

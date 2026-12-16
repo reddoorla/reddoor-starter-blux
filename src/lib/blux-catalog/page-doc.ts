@@ -1,4 +1,4 @@
-import { asText } from "@prismicio/client";
+import { asText, NotFoundError, ParsingError, RepositoryNotFoundError } from "@prismicio/client";
 
 import type { PageDocument } from "../../../prismicio-types";
 
@@ -32,19 +32,43 @@ type PageReadClient = {
   getAllByType(type: string): Promise<unknown[]>;
 };
 
-/** Resolve one page by uid, trying each page type in order. Rejects (like
- * `getByUID`) only when NO page type has the uid — the loaders turn that into a
- * 404. */
-export async function getPageDoc(client: PageReadClient, uid: string): Promise<PageDocument> {
-  let lastError: unknown;
+/** True when a `getByUID(type, …)` rejection means "no such document", so the
+ * caller may answer 404. Everything else (an outage, a bad token, a wrong
+ * repository name) is not a miss and must stay loud.
+ *
+ * Two errors are a miss. One is Prismic's NotFoundError, except its subclass
+ * RepositoryNotFoundError, which means a wrong repository name. The other is
+ * the ParsingError "unexpected field 'my.<type>.uid'". Prismic's Content API
+ * only knows a type's fields once a document of that type is published, so
+ * until then a uid query on it fails with that error instead of finding
+ * nothing. Every repo hits it on the page type it does not use (a native site
+ * on `catalog_page`, a migrated one on `page`, a frozen one on both). Measured
+ * against the-pointe-burbank and roalson-interests, 2026-12-16. */
+export function isMissingDoc(err: unknown, type: string): boolean {
+  if (err instanceof NotFoundError) return !(err instanceof RepositoryNotFoundError);
+  return err instanceof ParsingError && err.message.includes(`unexpected field 'my.${type}.uid'`);
+}
+
+/** Resolve one page by uid, trying each page type in order. Resolves `null`
+ * only when NO page type has the uid (the loaders answer 404). Any error that
+ * is not a miss (see `isMissingDoc`) rejects at once, so an outage is a 5xx
+ * and not a false "Page not found". */
+export async function getPageDoc(
+  client: PageReadClient,
+  uid: string,
+): Promise<PageDocument | null> {
+  // No Prismic uid holds a backslash or a control character. The client does
+  // not escape `\` in a query, so a path such as `/foo%5C` would break the
+  // query (ParsingError "']' expected") and answer 500. Measured 2026-12-16.
+  if (/[\\\p{Cc}]/u.test(uid)) return null;
   for (const type of PAGE_DOC_TYPES) {
     try {
       return (await client.getByUID(type, uid)) as PageDocument;
     } catch (err) {
-      lastError = err;
+      if (!isMissingDoc(err, type)) throw err;
     }
   }
-  throw lastError;
+  return null;
 }
 
 /** Every page document across all page types — the prerender entry list for the

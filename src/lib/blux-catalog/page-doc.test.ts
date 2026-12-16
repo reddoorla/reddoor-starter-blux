@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { NotFoundError, ParsingError, RepositoryNotFoundError } from "@prismicio/client";
 import type { PageDocument } from "../../../prismicio-types";
 import {
   getAllPageDocs,
   getPageDoc,
+  isMissingDoc,
   PAGE_DOC_TYPES,
   pageMeta,
   toPrerenderEntries,
@@ -21,7 +23,9 @@ function uidClient(table: Record<string, Record<string, unknown>>) {
         calls.push(`${type}:${uid}`);
         const doc = table[type]?.[uid];
         if (doc === undefined) {
-          return Promise.reject(new Error(`no ${type} with uid ${uid}`));
+          return Promise.reject(
+            new NotFoundError("No documents were returned", "https://x", undefined),
+          );
         }
         return Promise.resolve(doc);
       },
@@ -53,15 +57,102 @@ describe("getPageDoc", () => {
       catalog_page: { about: { uid: "about", data: { slices: [] } } },
     });
     const doc = await getPageDoc(client, "about");
-    expect(doc.uid).toBe("about");
+    expect(doc?.uid).toBe("about");
     expect(calls).toEqual(["page:about", "catalog_page:about"]); // order: page first
   });
 
-  it("attempts EVERY page type before rejecting (loader turns this into a 404)", async () => {
+  it("attempts EVERY page type before answering null (loader turns this into a 404)", async () => {
     const { client, calls } = uidClient({});
-    await expect(getPageDoc(client, "ghost")).rejects.toThrow();
+    await expect(getPageDoc(client, "ghost")).resolves.toBeNull();
     // Both types probed — a mutation that stopped after `page` would fail here.
     expect(calls).toEqual(["page:ghost", "catalog_page:ghost"]);
+  });
+
+  it("reads a never-published `page` type as a miss and tries catalog_page", async () => {
+    const calls: string[] = [];
+    const client = {
+      getByUID(type: string, uid: string) {
+        calls.push(type);
+        if (type === "page") return Promise.reject(unpublished("page", uid));
+        return Promise.resolve({ uid, data: { slices: [] } });
+      },
+      getAllByType: () => Promise.resolve([]),
+    };
+    await expect(getPageDoc(client, "about")).resolves.toMatchObject({ uid: "about" });
+    expect(calls).toEqual(["page", "catalog_page"]);
+  });
+
+  it("rejects on an outage at once, so it is never read as a 404", async () => {
+    const calls: string[] = [];
+    const boom = new Error("ECONNRESET");
+    const client = {
+      getByUID(type: string) {
+        calls.push(type);
+        return Promise.reject(boom);
+      },
+      getAllByType: () => Promise.resolve([]),
+    };
+    await expect(getPageDoc(client, "about")).rejects.toBe(boom);
+    expect(calls).toEqual(["page"]);
+  });
+
+  it("answers null for a uid no Prismic query can carry, without querying", async () => {
+    // `\` is not escaped by the client: `foo\` broke the query with
+    // ParsingError "']' expected" (measured 2026-12-16), which is not a miss.
+    const { client, calls } = uidClient({});
+    for (const uid of ["foo\\", '\\"', "a\nb"]) {
+      await expect(getPageDoc(client, uid)).resolves.toBeNull();
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("rejects on an outage on catalog_page after a `page` miss", async () => {
+    const boom = new Error("Prismic 503");
+    const client = {
+      getByUID(type: string, uid: string) {
+        if (type === "page") return Promise.reject(unpublished("page", uid));
+        return Promise.reject(boom);
+      },
+      getAllByType: () => Promise.resolve([]),
+    };
+    await expect(getPageDoc(client, "about")).rejects.toBe(boom);
+  });
+});
+
+// Prismic's own wording, measured against the-pointe-burbank (no `page` or
+// `catalog_page` documents published), 2026-12-16.
+function unpublished(type: string, uid: string) {
+  return new ParsingError(
+    `[function at(..)] unexpected field 'my.${type}.uid' on line:1 col:6 in query '[[at(my.${type}.uid, "${uid}")]]'`,
+    "https://x",
+    undefined,
+  );
+}
+
+describe("isMissingDoc", () => {
+  it("is a miss for no such document", () => {
+    expect(
+      isMissingDoc(new NotFoundError("No documents were returned", "x", undefined), "page"),
+    ).toBe(true);
+  });
+
+  it("is a miss for a query on that type before its first publish", () => {
+    expect(isMissingDoc(unpublished("catalog_page", "about"), "catalog_page")).toBe(true);
+  });
+
+  it("is not a miss for a wrong repository name", () => {
+    const wrongRepo = new RepositoryNotFoundError("Prismic repository not found", "x", undefined);
+    expect(isMissingDoc(wrongRepo, "page")).toBe(false);
+  });
+
+  it("is not a miss for any other parse error, nor one on another type's field", () => {
+    const other = new ParsingError("unexpected field 'my.page.titel'", "x", undefined);
+    expect(isMissingDoc(other, "page")).toBe(false);
+    expect(isMissingDoc(unpublished("page", "about"), "catalog_page")).toBe(false);
+  });
+
+  it("is not a miss for an outage", () => {
+    expect(isMissingDoc(new Error("ECONNRESET"), "page")).toBe(false);
   });
 });
 
