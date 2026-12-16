@@ -57,6 +57,10 @@ export async function getPageDoc(
   client: PageReadClient,
   uid: string,
 ): Promise<PageDocument | null> {
+  // No Prismic uid holds a backslash or a control character. The client does
+  // not escape `\` in a query, so a path such as `/foo%5C` would break the
+  // query (ParsingError "']' expected") and answer 500. Measured 2026-12-16.
+  if (/[\\\p{Cc}]/u.test(uid)) return null;
   for (const type of PAGE_DOC_TYPES) {
     try {
       return (await client.getByUID(type, uid)) as PageDocument;

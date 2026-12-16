@@ -96,6 +96,16 @@ describe("getPageDoc", () => {
     expect(calls).toEqual(["page"]);
   });
 
+  it("answers null for a uid no Prismic query can carry, without querying", async () => {
+    // `\` is not escaped by the client: `foo\` broke the query with
+    // ParsingError "']' expected" (measured 2026-12-16), which is not a miss.
+    const { client, calls } = uidClient({});
+    for (const uid of ["foo\\", '\\"', "a\nb"]) {
+      await expect(getPageDoc(client, uid)).resolves.toBeNull();
+    }
+    expect(calls).toEqual([]);
+  });
+
   it("rejects on an outage on catalog_page after a `page` miss", async () => {
     const boom = new Error("Prismic 503");
     const client = {
