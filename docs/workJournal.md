@@ -223,3 +223,9 @@ Part of the fleet issue cleanup (reddoorla/reddoor-workspace `briefs/2026-12-26-
 Not tried against a live Prismic repository.
 
 Usage: recorded in the home base entry for this session (`journal/`, 2026-12-26, starter issues), because one session did three repos.
+
+## 2026-12-26 — The map's unselected tabs are readable (#41)
+
+White on the default grey-blue was 2.70:1. The ground is now `#647586`, 4.74:1, the operator's pick (reddoorla/reddoor-workspace `decisions/2026-12-26-1721-small-colour-shifts-and-nine-accepts.md`). It was the Blux widget's own colour, transcribed, so a faithful port had carried the defect with it. The test measures the default pair and pins neither colour. A site that sets `--blux-map-tab-bg` keeps its ground; one that sets only `--blux-map-tab-text` would get the new ground under its own label. No site checked sets either. A site that already has its own copy of the file is not changed.
+
+Usage: recorded in the home base entry for this session (`journal/`, 2026-12-26, starter issues), because one session did three repos.

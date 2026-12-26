@@ -123,6 +123,29 @@ describe("LocationMap", () => {
     expect(seen).toEqual([2]);
   });
 
+  // The defaults, on every site that does not set --blux-map-tab-*. The label is
+  // small text, so 4.5:1 (WCAG 1.4.3). Any colours may change if the pair holds.
+  it("draws each tab's label legibly on its own ground by default", () => {
+    const { getAllByRole } = render(LocationMap, { props: { map: config } });
+    const luminance = (rgb: number[]) => {
+      const [r = 0, g = 0, b = 0] = rgb
+        .map((c) => c / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const chip of toggleChips(getAllByRole("button"))) {
+      const style = chip.getAttribute("style") ?? "";
+      const pair = [...style.matchAll(/rgb\((\d+), *(\d+), *(\d+)\)/g)].map((m) =>
+        luminance(m.slice(1).map(Number)),
+      );
+      expect(pair, `this test reads one rgb() ground and one rgb() label: ${style}`).toHaveLength(
+        2,
+      );
+      const [lo = 0, hi = 0] = pair.sort((x, y) => x - y);
+      expect((hi + 0.05) / (lo + 0.05), style).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("chips are radio-style: first pressed by default, click moves the press", async () => {
     const { getAllByRole } = render(LocationMap, { props: { map: config } });
     const chips = toggleChips(getAllByRole("button"));

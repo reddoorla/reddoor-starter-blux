@@ -81,7 +81,8 @@
          row, uppercase, label left with a plus/minus state glyph right. The
          active tab is white on the page; inactive tabs are a solid grey-blue
          with white text. Colors ride custom properties so a site theme can
-         override them (defaults match the Blux widget's shipped skin). On
+         override them (defaults match the Blux widget's shipped skin, but for
+         the grey-blue: the widget's put the label at 2.70:1). On
          mobile the row would ellipsis-crush the labels, so the tabs stack as
          full-width bars — matching the original's accordion-style stack. -->
     <div class="mt-10 flex w-full max-md:flex-col">
@@ -92,7 +93,7 @@
           class="flex min-w-0 flex-1 basis-0 cursor-pointer items-center justify-between p-2 text-left text-sm font-light tracking-wider uppercase max-md:w-full max-md:flex-none"
           style={active === i
             ? "background-color: var(--blux-map-tab-active-bg, rgb(255, 255, 255)); color: var(--blux-map-tab-active-text, rgb(75, 75, 110))"
-            : "background-color: var(--blux-map-tab-bg, rgb(145, 159, 173)); color: var(--blux-map-tab-text, rgb(255, 255, 255))"}
+            : "background-color: var(--blux-map-tab-bg, rgb(100, 117, 134)); color: var(--blux-map-tab-text, rgb(255, 255, 255))"}
           onclick={() => select(i)}
         >
           <span class="truncate">{t.label}</span>
