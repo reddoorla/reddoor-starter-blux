@@ -1,8 +1,8 @@
 <script lang="ts">
   // A copy of `@prismicio/svelte/kit`'s PrismicPreview, kept because upstream
   // (3.3.0) still prefixes every link followed during a preview: an external
-  // one then does nothing (reddoor-starter#190), and one to a static route such as /privacy
-  // becomes /preview/privacy, a 404 (reddoor-starter#191). Switch back once it does not (reddoor-starter#228).
+  // one then does nothing (reddoor-starter#190), and one to a static route such as /contact
+  // becomes /preview/contact, a 404 (reddoor-starter#191). Switch back once it does not (reddoor-starter#228).
   import { beforeNavigate, goto, refreshAll } from "$app/navigation";
   import { getToolbarSrc } from "@prismicio/client";
   import { onMount } from "svelte";

@@ -107,7 +107,7 @@ describe("during a Prismic preview", () => {
   it.each([
     ["another site", "https://other.com/x", null, null],
     ["a file on this origin", "/files/brochure.pdf", null, null],
-    ["a static route", "/privacy", "/privacy", {}],
+    ["a static route", "/contact", "/contact", {}],
     ["a page already in the preview", "/preview/services", UID_ROUTE, { preview: "preview" }],
   ])("leaves a link to %s alone", async (_, url, route, params) => {
     await renderPreview();
