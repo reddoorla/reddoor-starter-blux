@@ -232,11 +232,13 @@ Usage: recorded in the home base entry for this session (`journal/`, 2026-12-26,
 
 ## 2026-12-26 — Tailwind first, with a check, and Reddoor's motion defaults (reddoor-maintenance#1808)
 
-Ported from the native starter's #292, whose journal has the reasons. `docs/styling.md` is the standard, `src/styling-rules.test.ts` its check. Three component `<style>` blocks named the exceptions a class cannot spell and stay; two went, and three fixed inline styles became classes.
+Ported from the native starter's #292, whose journal has the reasons. `docs/styling.md` is the standard, `src/styling-rules.test.ts` its check. Three component `<style>` blocks stay as named exceptions, two of them only because they are older than the standard; two went, and three fixed inline styles became classes.
 
 **The modal's entrance had never played here either**, for the native starter's reason: Svelte renamed the keyframes and the class could not find them. It plays now, except for a visitor who asks for reduced motion.
 
-**The native starter's #230 had never been carried over.** `ease-fast-slow`, on both triggered animations, compiled to nothing here, because `--transition-*` is a v3 name. The token is `--ease-fast-slow` now, and `src/theme-utilities.test.ts` came with it, taught to load the two Blux stylesheets. It found `bg-surface` on SectionGrid's tiles, a colour nobody declared; dropping it changes nothing on screen. The four `--screen-*` tokens went too: v4 reads `--breakpoint-*`, so `md:` has always been Tailwind's own 768px and `xl:` 1280px, not the 1340px written there.
+**The native starter's #230 had never been carried over.** `ease-fast-slow`, on both triggered animations, compiled to nothing here, because `--transition-*` is a v3 name. The token is `--ease-fast-slow` now, and `src/theme-utilities.test.ts` came with it, taught to load the two Blux stylesheets. It found `bg-surface` on SectionGrid's tiles, a colour nobody declared; dropping it changes nothing on screen. The four `--screen-*` tokens went too: v4 reads `--breakpoint-*`, so `md:` has always been Tailwind's own 768px and `xl:` 1280px, not the 1340px written there. #230's correction of what an unmarked reveal does at hydration (it dips, it does not vanish) came too.
+
+**The review found the check would have stopped the first frozen site.** The freeze writes one stylesheet a page into `src/lib/blux-frozen/frozen/`, and the check knew only the dev fixture's. That folder is excepted by name now.
 
 **A comparison that proved nothing.** The first before-and-after pictures matched to the pixel because both sides were error pages: blocking addresses with "prismic" in them had blocked `$lib/prismicio` too. Run again, the dev pages match at 1280, 900 and 390, and the darkening layer differs by at most 1 in 255.
 

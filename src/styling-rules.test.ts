@@ -20,11 +20,17 @@ const EXCEPTIONS: Record<string, string> = {
   "src/blux-theme.css": "written by `blux emit`: the converted site's type roles and colours",
   "src/blux-layout.css":
     "layout for the `blux_*` slices, whose values arrive as fields and variables",
-  "src/lib/blux/Grid.svelte": "a :global rule on tab panels, whose class lists tests pin",
-  "src/lib/blux/CarouselFrames.svelte": "rules that must beat the classes inside Slider",
+  "src/lib/blux/Grid.svelte":
+    "older than the standard and left alone: the fade when a map tab changes",
+  "src/lib/blux/CarouselFrames.svelte":
+    "older than the standard and left alone: rules that outrank Slider's own classes",
   "src/routes/dev/blux-pointe/theme.css": "a converted site's own output, for a dev page",
   "src/routes/dev/blux-frozen/the-pointe.style.css": "a frozen page's own styles, for a dev page",
 };
+
+/** A frozen page's own styles. The freeze writes them, one file a page, so they
+ *  are named by their folder. */
+const FROZEN = "src/lib/blux-frozen/frozen/";
 
 type Node = { type?: string; name?: string; [key: string]: unknown };
 
@@ -89,7 +95,7 @@ describe("styling follows docs/styling.md", () => {
       ...files.filter((f) => f.endsWith(".css")),
       ...components.filter((c) => c.hasStyle).map((c) => c.file),
     ];
-    expect(holders.filter((file) => !(file in EXCEPTIONS))).toEqual([]);
+    expect(holders.filter((file) => !(file in EXCEPTIONS) && !file.startsWith(FROZEN))).toEqual([]);
   });
 
   it("writes a fixed value as a class, not as an inline style", () => {

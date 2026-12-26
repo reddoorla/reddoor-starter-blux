@@ -31,7 +31,8 @@ most classes that do.
 - **Keyframes** go in `src/app.css`: in `@theme` beside an `--animate-*` token
   when a component plays them with an `animate-*` class. Never put them in a
   component's `<style>`. Svelte renames keyframes there, so a class that names
-  them finds nothing and the animation silently never runs.
+  them finds nothing and the animation silently never runs. (`Grid.svelte` is
+  older than this rule, and keeps its name with `-global-`.)
 - **A rule that several elements work out together, or that needs `calc()` over
   tokens,** is an `@utility` in `src/app.css`: `bump`, `stagger-in`.
 - **Elements nobody writes a class on:** base rules, the focus ring, the
@@ -40,7 +41,9 @@ most classes that do.
   (`.mt-media`, `.hero-band`, `.richtext-block`), the image blur-up and the noise
   texture. Leave them, and add no more like them. The same goes for the raw
   colour in `ScreenWidthMedia`'s darkening layer.
-- **The Blux layer:** `src/blux-theme.css` and `src/blux-layout.css`.
+- **The Blux layer:** `src/blux-theme.css`, `src/blux-layout.css`, the frozen pages'
+  styles in `src/lib/blux-frozen/frozen/`, and the `.txt-role-*`, `.ib`, `.links`
+  and `.band-pad` rules in `src/app.css`, where a converted site adds its own.
 - **CSS that no class can spell** may stay in a component's `<style>`. It needs a
   line in `EXCEPTIONS` in `src/styling-rules.test.ts` that says why.
 
