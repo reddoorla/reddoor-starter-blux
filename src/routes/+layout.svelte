@@ -2,6 +2,7 @@
   import PrismicPreview from "$lib/components/PrismicPreview.svelte";
   import { page } from "$app/state";
   import { afterNavigate, beforeNavigate } from "$app/navigation";
+  import { onMount } from "svelte";
   import { repositoryName } from "$lib/prismicio";
   import "../app.css";
   import Seo from "$lib/components/Seo.svelte";
@@ -23,6 +24,26 @@
   // instantly instead of gliding under app.css's smooth-scroll. See the util.
   beforeNavigate(disableSmoothScroll);
   afterNavigate(restoreSmoothScroll);
+
+  // Whether app.css's `show-without-js` has already started showing the page.
+  // Asked here, before the page below hydrates: hydration may swap out the
+  // blocks it was showing.
+  const shownWithoutJs =
+    typeof document !== "undefined" &&
+    // jsdom has no getAnimations.
+    (document.getAnimations?.() ?? []).some(
+      (a) =>
+        a instanceof CSSAnimation &&
+        a.animationName === "show-without-js" &&
+        a.effect?.getComputedTiming().progress != null,
+    );
+  if (shownWithoutJs) document.documentElement.dataset.revealShown = "";
+
+  onMount(() => {
+    // The scroll reveal and the blur-up own their elements from here, unless
+    // `data-reveal-shown` above keeps the page shown.
+    document.documentElement.dataset.revealReady = "";
+  });
 </script>
 
 <!-- Single head source for the whole app. Static routes feed their title

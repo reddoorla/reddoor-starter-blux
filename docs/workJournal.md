@@ -243,3 +243,17 @@ Ported from the native starter's #292, whose journal has the reasons. `docs/styl
 **A comparison that proved nothing.** The first before-and-after pictures matched to the pixel because both sides were error pages: blocking addresses with "prismic" in them had blocked `$lib/prismicio` too. Run again, the dev pages match at 1280, 900 and 390, and the darkening layer differs by at most 1 in 255.
 
 Usage: recorded in the home base entry for this session (`journal/`, 2026-12-26, issue cleanup 32), because one session did three repos.
+
+## 2026-12-26: A hung Prismic, and a page whose script never arrives (reddoorla/hedloc#88, #66, #71)
+
+**The contact form can no longer lose a message to a hung Prismic, once the package catches up.** The limit itself is in `@reddoorla/maintenance` (`resolveReplyCopy` gives each read 2 seconds); this starter gets it with its next version bump. What had to change here is the adapter in `src/lib/server/reply-copy.ts`: it dropped the second argument of each read, and that argument carries the signal that ends a hung request. Prismic's client shares one in-flight request per URL and signal across the process, so without it one hang would hold up every later page load in a warm function.
+
+**A page whose script never arrives shows itself after 5 seconds** (reddoorla/hedloc#66). The `<noscript>` style covers scripting being off, not a blocked or failed bundle, which left reveal blocks at opacity 0 and images blurred for good. If the script turns up after that, nothing hides again: the root layout looks, before hydration, at whether the fallback had started.
+
+**A leftover timer is stopped** (reddoorla/hedloc#71): under reduced motion, a server-rendered reveal block removed from the page kept its release timer.
+
+**With scripting off, images here stayed blurred.** The native starter's `<noscript>` style lifts the blur and this one's did not; it does now, with the native starter's test.
+
+**Two of the new browser tests passed here for nothing at first.** This repo's Playwright config sets `reducedMotion` at the top level of `use`, which outranks `contextOptions`, so the specs ran with motion reduced and had nothing hidden to watch. They set the top-level option now. The three that failed gave it away.
+
+Usage: recorded in the home base entry for this session (`journal/`, 2026-12-26), because one session did three repos.
