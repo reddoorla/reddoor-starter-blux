@@ -9,7 +9,7 @@
 //     which kit 3 turns into `undefined` with only a build warning.
 // Node, not jsdom, for the same reason as csp-policy.test.ts: the config pulls
 // in the adapter.
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
@@ -19,6 +19,19 @@ import { SVELTE_EVENT_REPLAY_HASH } from "@reddoorla/maintenance/configs/svelte"
 import { variables } from "../src/env.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+// The frozen layer is detected by listing src/lib/blux-frozen/frozen beside the
+// config. The repo's copy holds only a .gitkeep, so that one listing is stubbed
+// here rather than staging an .html on disk. Every other read passes through.
+const frozen = vi.hoisted(() => ({ on: false }));
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const readdirSync = ((path: Parameters<typeof actual.readdirSync>[0], ...rest: unknown[]) => {
+    if (frozen.on && String(path).endsWith("blux-frozen/frozen")) return ["page.html"];
+    return (actual.readdirSync as (...args: unknown[]) => unknown)(path, ...rest);
+  }) as typeof actual.readdirSync;
+  return { ...actual, readdirSync, default: { ...actual, readdirSync } };
+});
 
 async function flatten(option: PluginOption): Promise<Plugin[]> {
   const value = await option;
@@ -254,4 +267,123 @@ describe("environment variables (kit 3 exposes only what src/env.ts declares)", 
     );
     expect(legacy.map((f) => relative(repoRoot, f))).toEqual([]);
   });
+});
+
+// The four setups the blux-only branches of sveltekit.config.js depend on. The
+// Prismic repository is set to a real name: on the placeholder every 404 is
+// already tolerated, which would hide the native assertions.
+type Setup = { name: string; frozenSite: boolean; mapsKey: boolean };
+const setups: Setup[] = [
+  { name: "plain", frozenSite: false, mapsKey: false },
+  { name: "Maps key", frozenSite: false, mapsKey: true },
+  { name: "frozen artifact", frozenSite: true, mapsKey: false },
+  { name: "both", frozenSite: true, mapsKey: true },
+];
+
+type HttpErrorArgs = { path: string; status: number; message: string; referrer?: string };
+type MissingIdArgs = { referrers: string[]; message: string };
+type SiteConfig = {
+  prerender: {
+    handleHttpError: (args: HttpErrorArgs) => void;
+    handleMissingId: "warn" | ((args: MissingIdArgs) => void);
+  };
+  csp: { directives: Record<string, readonly string[] | undefined> };
+};
+
+const MAPS_HOSTS = [
+  "https://*.ggpht.com",
+  "https://*.google.com",
+  "https://*.googleapis.com",
+  "https://*.googleusercontent.com",
+  "https://*.gstatic.com",
+];
+const MAPS_SOURCES = {
+  "script-src": ["blob:", ...MAPS_HOSTS],
+  "worker-src": ["blob:", "self"],
+  "img-src": MAPS_HOSTS,
+  "frame-src": ["https://*.google.com"],
+  "connect-src": [
+    "blob:",
+    "data:",
+    "https://*.google.com",
+    "https://*.googleapis.com",
+    "https://*.gstatic.com",
+  ],
+};
+
+async function loadSiteConfig({ frozenSite, mapsKey }: Setup): Promise<SiteConfig> {
+  frozen.on = frozenSite;
+  vi.stubEnv("VITE_GOOGLE_MAPS_KEY", mapsKey ? "test-key" : "");
+  vi.stubEnv("VITE_PRISMIC_ENVIRONMENT", "example-site");
+  vi.resetModules();
+  const { default: config } = await import("../sveltekit.config.js");
+  return config as unknown as SiteConfig;
+}
+
+describe("sveltekit.config.js's blux-only branches", () => {
+  afterEach(() => {
+    frozen.on = false;
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  for (const setup of setups) {
+    describe(`under ${setup.name}`, () => {
+      it(`handleHttpError ${setup.frozenSite ? "tolerates" : "throws on"} a /cdn-cgi/ 404`, async () => {
+        const { prerender } = await loadSiteConfig(setup);
+        const run = () =>
+          prerender.handleHttpError({
+            path: "/cdn-cgi/l/email-protection",
+            status: 404,
+            message: "not found",
+            referrer: "/about",
+          });
+        if (setup.frozenSite) expect(run).not.toThrow();
+        else expect(run).toThrow(/404 \/cdn-cgi\//);
+      });
+
+      it("handleHttpError still throws on any other failure", async () => {
+        const { prerender } = await loadSiteConfig(setup);
+        expect(() =>
+          prerender.handleHttpError({ path: "/gone", status: 404, message: "nf" }),
+        ).toThrow(/404 \/gone/);
+        // A /cdn-cgi/ path is excused only for being absent.
+        expect(() =>
+          prerender.handleHttpError({ path: "/cdn-cgi/l/x", status: 500, message: "boom" }),
+        ).toThrow(/500 \/cdn-cgi/);
+      });
+
+      if (setup.frozenSite) {
+        it("handleMissingId is 'warn'", async () => {
+          const { prerender } = await loadSiteConfig(setup);
+          expect(prerender.handleMissingId).toBe("warn");
+        });
+      } else {
+        it("handleMissingId tolerates a missing id only when every referrer is /dev/", async () => {
+          const { prerender } = await loadSiteConfig(setup);
+          const handle = prerender.handleMissingId as (args: MissingIdArgs) => void;
+          expect(() =>
+            handle({ referrers: ["/dev/catalog", "/dev/gate"], message: "#n" }),
+          ).not.toThrow();
+          expect(() => handle({ referrers: ["/dev/gate", "/about"], message: "#n" })).toThrow("#n");
+        });
+      }
+
+      const mapsOn = setup.frozenSite || setup.mapsKey;
+      it(
+        mapsOn ? "admits what Google Maps needs, and only that" : "admits no Maps source",
+        async () => {
+          const plain = (await loadSiteConfig(setups[0])).csp.directives;
+          const { directives } = (await loadSiteConfig(setup)).csp;
+          const added = Object.fromEntries(
+            Object.entries(directives)
+              .map(([name, list]) => [name, list!.filter((s) => !plain[name]?.includes(s)).sort()])
+              .filter(([, list]) => list.length > 0),
+          );
+          expect(added).toEqual(mapsOn ? MAPS_SOURCES : {});
+          expect(Object.values(plain).flat()).not.toContain("https://*.googleapis.com");
+        },
+      );
+    });
+  }
 });

@@ -7,8 +7,14 @@ const prismicConfig = JSON.parse(
   readFileSync(new URL("./prismic.config.json", import.meta.url), "utf-8"),
 );
 const PLACEHOLDER_SENTINEL = "your-prismic-repo-name";
-const isPlaceholderRepo =
-  (process.env.VITE_PRISMIC_ENVIRONMENT || prismicConfig.repositoryName) === PLACEHOLDER_SENTINEL;
+const prismicRepository = process.env.VITE_PRISMIC_ENVIRONMENT || prismicConfig.repositoryName;
+const isPlaceholderRepo = prismicRepository === PLACEHOLDER_SENTINEL;
+if (!/^[a-z0-9][a-z0-9-]*$/i.test(prismicRepository)) {
+  throw new Error(
+    `Prismic repository name ${JSON.stringify(prismicRepository)} is not a repository name; ` +
+      "it is written into the CSP frame-src, so it must be letters, digits and hyphens only.",
+  );
+}
 
 // The env-var route to the sentinel is a LOCAL-ONLY hatch (#120). Set in CI
 // or on Netlify it makes `entries()` return [] so `/` is never prerendered,
@@ -192,6 +198,12 @@ const config = {
       "script-src": [
         "self",
         "https://static.cdn.prismic.io",
+        // The Prismic preview toolbar in an editor's preview session
+        // (reddoor-starter#164). On 2026-12-26 its loader, static.cdn.prismic.io/prismic.js,
+        // took every script from static.cdn; these two are the paths it used before.
+        "https://prismic.io/prismic-toolbar/",
+        // The toolbar's Share button, and only that file.
+        "https://html2canvas.hertzen.com/dist/html2canvas.min.js",
         "https://player.vimeo.com",
         // Svelte 5 server-renders `onload="this.__e=event"` (and onerror) on
         // every element carrying an attribute spread — i.e. every
@@ -259,6 +271,8 @@ const config = {
       "media-src": ["self", "https://*.vimeocdn.com", "https://*.prismic.io"],
       "frame-src": [
         "self",
+        // This site's own Prismic repository: the toolbar's iframe (reddoor-starter#164).
+        `https://${prismicRepository}.prismic.io`,
         "https://player.vimeo.com",
         // Cloudflare Turnstile renders its challenge in an iframe from this host.
         "https://challenges.cloudflare.com",

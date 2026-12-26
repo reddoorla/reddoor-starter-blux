@@ -135,6 +135,13 @@ describe("animateIn — viewport mode", () => {
     animateIn(together, { delayMax: 0 });
     expect(delayOf(together)).toBe(0);
 
+    // Bounded at the right edge, where the stagger is at its largest: a formula
+    // that doubled the delay would read 200 here, and a midpoint check passes it.
+    const edge = placed(999);
+    animateIn(edge, { delayMax: 100 });
+    expect(delayOf(edge)).toBeGreaterThan(0);
+    expect(delayOf(edge)).toBeLessThanOrEqual(100);
+
     // A larger delayMax gives a larger delay than the default does.
     const byDefault = placed();
     animateIn(byDefault);
