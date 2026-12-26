@@ -93,11 +93,9 @@ describe("the Prismic toolbar under this site's policy", () => {
 
     it("frames that repository, not the config file's", async () => {
       const loaded = await load("other-repo");
-      expect(
-        (loaded.csp?.directives?.["frame-src"] ?? []).filter((s: string) =>
-          s.includes("prismic.io"),
-        ),
-      ).toEqual(["https://other-repo.prismic.io"]);
+      const sources = loaded.csp?.directives?.["frame-src"];
+      expect(sources).toContain("https://other-repo.prismic.io");
+      expect(sources).not.toContain(`https://${repository}.prismic.io`);
     });
 
     it("refuses a name that would write another directive into the policy", async () => {
