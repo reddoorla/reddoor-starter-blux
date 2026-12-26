@@ -9,7 +9,7 @@
 //     which kit 3 turns into `undefined` with only a build warning.
 // Node, not jsdom, for the same reason as csp-policy.test.ts: the config pulls
 // in the adapter.
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
@@ -19,6 +19,19 @@ import { SVELTE_EVENT_REPLAY_HASH } from "@reddoorla/maintenance/configs/svelte"
 import { variables } from "../src/env.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+// The frozen layer is detected by listing src/lib/blux-frozen/frozen beside the
+// config. The repo's copy holds only a .gitkeep, so that one listing is stubbed
+// here rather than staging an .html on disk. Every other read passes through.
+const frozen = vi.hoisted(() => ({ on: false }));
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const readdirSync = ((path: Parameters<typeof actual.readdirSync>[0], ...rest: unknown[]) => {
+    if (frozen.on && String(path).endsWith("blux-frozen/frozen")) return ["page.html"];
+    return (actual.readdirSync as (...args: unknown[]) => unknown)(path, ...rest);
+  }) as typeof actual.readdirSync;
+  return { ...actual, readdirSync, default: { ...actual, readdirSync } };
+});
 
 async function flatten(option: PluginOption): Promise<Plugin[]> {
   const value = await option;
@@ -254,4 +267,105 @@ describe("environment variables (kit 3 exposes only what src/env.ts declares)", 
     );
     expect(legacy.map((f) => relative(repoRoot, f))).toEqual([]);
   });
+});
+
+// The four setups the blux-only branches of sveltekit.config.js depend on. The
+// Prismic repository is set to a real name: on the placeholder every 404 is
+// already tolerated, which would hide the native assertions.
+type Setup = { name: string; frozenSite: boolean; mapsKey: boolean };
+const setups: Setup[] = [
+  { name: "plain", frozenSite: false, mapsKey: false },
+  { name: "Maps key", frozenSite: false, mapsKey: true },
+  { name: "frozen artifact", frozenSite: true, mapsKey: false },
+  { name: "both", frozenSite: true, mapsKey: true },
+];
+
+type HttpErrorArgs = { path: string; status: number; message: string; referrer?: string };
+type MissingIdArgs = { referrers: string[]; message: string };
+type SiteConfig = {
+  prerender: {
+    handleHttpError: (args: HttpErrorArgs) => void;
+    handleMissingId: "warn" | ((args: MissingIdArgs) => void);
+  };
+  csp: { directives: Record<string, readonly string[] | undefined> };
+};
+
+async function loadSiteConfig({ frozenSite, mapsKey }: Setup): Promise<SiteConfig> {
+  frozen.on = frozenSite;
+  vi.stubEnv("VITE_GOOGLE_MAPS_KEY", mapsKey ? "test-key" : "");
+  vi.stubEnv("VITE_PRISMIC_ENVIRONMENT", "example-site");
+  vi.resetModules();
+  const { default: config } = await import("../sveltekit.config.js");
+  return config as unknown as SiteConfig;
+}
+
+describe("sveltekit.config.js's blux-only branches", () => {
+  afterEach(() => {
+    frozen.on = false;
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  for (const setup of setups) {
+    describe(`under ${setup.name}`, () => {
+      it(`handleHttpError ${setup.frozenSite ? "tolerates" : "throws on"} a /cdn-cgi/ 404`, async () => {
+        const { prerender } = await loadSiteConfig(setup);
+        const run = () =>
+          prerender.handleHttpError({
+            path: "/cdn-cgi/l/email-protection",
+            status: 404,
+            message: "not found",
+            referrer: "/about",
+          });
+        if (setup.frozenSite) expect(run).not.toThrow();
+        else expect(run).toThrow(/404 \/cdn-cgi\//);
+      });
+
+      it("handleHttpError still throws on other 404s", async () => {
+        const { prerender } = await loadSiteConfig(setup);
+        expect(() =>
+          prerender.handleHttpError({ path: "/gone", status: 404, message: "nf" }),
+        ).toThrow(/404 \/gone/);
+      });
+
+      if (setup.frozenSite) {
+        it("handleMissingId is 'warn'", async () => {
+          const { prerender } = await loadSiteConfig(setup);
+          expect(prerender.handleMissingId).toBe("warn");
+        });
+      } else {
+        it("handleMissingId tolerates a missing id only when every referrer is /dev/", async () => {
+          const { prerender } = await loadSiteConfig(setup);
+          const handle = prerender.handleMissingId as (args: MissingIdArgs) => void;
+          expect(() =>
+            handle({ referrers: ["/dev/catalog", "/dev/gate"], message: "#n" }),
+          ).not.toThrow();
+          expect(() => handle({ referrers: ["/dev/gate", "/about"], message: "#n" })).toThrow("#n");
+        });
+      }
+
+      const mapsOn = setup.frozenSite || setup.mapsKey;
+      it(
+        mapsOn ? "has the Maps hosts and worker-src" : "has no Maps hosts or worker-src",
+        async () => {
+          const { csp } = await loadSiteConfig(setup);
+          const has = (directive: string, source: string) =>
+            (csp.directives[directive] ?? []).includes(source);
+          if (mapsOn) {
+            expect(has("script-src", "https://*.googleapis.com")).toBe(true);
+            expect(has("img-src", "https://*.ggpht.com")).toBe(true);
+            expect(has("frame-src", "https://*.google.com")).toBe(true);
+            expect(has("connect-src", "https://*.gstatic.com")).toBe(true);
+            expect(csp.directives["worker-src"]).toEqual(["self", "blob:"]);
+          } else {
+            expect(has("script-src", "https://*.googleapis.com")).toBe(false);
+            expect(has("img-src", "https://*.ggpht.com")).toBe(false);
+            expect(has("frame-src", "https://*.google.com")).toBe(false);
+            expect(has("connect-src", "https://*.gstatic.com")).toBe(false);
+            expect(csp.directives["worker-src"]).toBeUndefined();
+          }
+        },
+      );
+    });
+  }
 });
