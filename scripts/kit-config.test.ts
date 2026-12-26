@@ -290,6 +290,27 @@ type SiteConfig = {
   csp: { directives: Record<string, readonly string[] | undefined> };
 };
 
+const MAPS_HOSTS = [
+  "https://*.ggpht.com",
+  "https://*.google.com",
+  "https://*.googleapis.com",
+  "https://*.googleusercontent.com",
+  "https://*.gstatic.com",
+];
+const MAPS_SOURCES = {
+  "script-src": ["blob:", ...MAPS_HOSTS],
+  "worker-src": ["blob:", "self"],
+  "img-src": MAPS_HOSTS,
+  "frame-src": ["https://*.google.com"],
+  "connect-src": [
+    "blob:",
+    "data:",
+    "https://*.google.com",
+    "https://*.googleapis.com",
+    "https://*.gstatic.com",
+  ],
+};
+
 async function loadSiteConfig({ frozenSite, mapsKey }: Setup): Promise<SiteConfig> {
   frozen.on = frozenSite;
   vi.stubEnv("VITE_GOOGLE_MAPS_KEY", mapsKey ? "test-key" : "");
@@ -321,11 +342,15 @@ describe("sveltekit.config.js's blux-only branches", () => {
         else expect(run).toThrow(/404 \/cdn-cgi\//);
       });
 
-      it("handleHttpError still throws on other 404s", async () => {
+      it("handleHttpError still throws on any other failure", async () => {
         const { prerender } = await loadSiteConfig(setup);
         expect(() =>
           prerender.handleHttpError({ path: "/gone", status: 404, message: "nf" }),
         ).toThrow(/404 \/gone/);
+        // A /cdn-cgi/ path is excused only for being absent.
+        expect(() =>
+          prerender.handleHttpError({ path: "/cdn-cgi/l/x", status: 500, message: "boom" }),
+        ).toThrow(/500 \/cdn-cgi/);
       });
 
       if (setup.frozenSite) {
@@ -346,24 +371,17 @@ describe("sveltekit.config.js's blux-only branches", () => {
 
       const mapsOn = setup.frozenSite || setup.mapsKey;
       it(
-        mapsOn ? "has the Maps hosts and worker-src" : "has no Maps hosts or worker-src",
+        mapsOn ? "admits what Google Maps needs, and only that" : "admits no Maps source",
         async () => {
-          const { csp } = await loadSiteConfig(setup);
-          const has = (directive: string, source: string) =>
-            (csp.directives[directive] ?? []).includes(source);
-          if (mapsOn) {
-            expect(has("script-src", "https://*.googleapis.com")).toBe(true);
-            expect(has("img-src", "https://*.ggpht.com")).toBe(true);
-            expect(has("frame-src", "https://*.google.com")).toBe(true);
-            expect(has("connect-src", "https://*.gstatic.com")).toBe(true);
-            expect(csp.directives["worker-src"]).toEqual(["self", "blob:"]);
-          } else {
-            expect(has("script-src", "https://*.googleapis.com")).toBe(false);
-            expect(has("img-src", "https://*.ggpht.com")).toBe(false);
-            expect(has("frame-src", "https://*.google.com")).toBe(false);
-            expect(has("connect-src", "https://*.gstatic.com")).toBe(false);
-            expect(csp.directives["worker-src"]).toBeUndefined();
-          }
+          const plain = (await loadSiteConfig(setups[0])).csp.directives;
+          const { directives } = (await loadSiteConfig(setup)).csp;
+          const added = Object.fromEntries(
+            Object.entries(directives)
+              .map(([name, list]) => [name, list!.filter((s) => !plain[name]?.includes(s)).sort()])
+              .filter(([, list]) => list.length > 0),
+          );
+          expect(added).toEqual(mapsOn ? MAPS_SOURCES : {});
+          expect(Object.values(plain).flat()).not.toContain("https://*.googleapis.com");
         },
       );
     });

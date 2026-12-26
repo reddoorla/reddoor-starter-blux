@@ -198,10 +198,11 @@ const config = {
       "script-src": [
         "self",
         "https://static.cdn.prismic.io",
-        // The Prismic preview toolbar's loader, fetched by PrismicPreview in an
-        // editor's preview session (reddoor-starter#164).
+        // The Prismic preview toolbar in an editor's preview session
+        // (reddoor-starter#164). On 2026-12-26 its loader, static.cdn.prismic.io/prismic.js,
+        // took every script from static.cdn; these two are the paths it used before.
         "https://prismic.io/prismic-toolbar/",
-        // The toolbar's Share button, and only that file (reddoor-starter#164).
+        // The toolbar's Share button, and only that file.
         "https://html2canvas.hertzen.com/dist/html2canvas.min.js",
         "https://player.vimeo.com",
         // Svelte 5 server-renders `onload="this.__e=event"` (and onerror) on
@@ -270,7 +271,7 @@ const config = {
       "media-src": ["self", "https://*.vimeocdn.com", "https://*.prismic.io"],
       "frame-src": [
         "self",
-        // This site's own Prismic repository (reddoor-starter#164).
+        // This site's own Prismic repository: the toolbar's iframe (reddoor-starter#164).
         `https://${prismicRepository}.prismic.io`,
         "https://player.vimeo.com",
         // Cloudflare Turnstile renders its challenge in an iframe from this host.
