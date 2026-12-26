@@ -211,3 +211,15 @@ What does change is the a11y audit in CI. It now scans a production build it mak
 The review found one gap that was here before: the template's policy does not admit the Prismic toolbar's scripts (#79).
 
 Usage: recorded in the home base entry for this session (`journal/`, 2026-12-24, held bumps continued), because one session did five repos.
+
+## 2026-12-26 — Tests for the Blux-only config branches, the toolbar in the CSP, and previews that open their page (#80, #82)
+
+Part of the fleet issue cleanup (reddoorla/reddoor-workspace `briefs/2026-12-26-issue-cleanup/pkg-starters.md`); most of its work was in reddoor-starter, whose journal has the longer entry.
+
+#80 closed #52 and #79. The three Blux branches of `sveltekit.config.js` had no test, so a merge from the native starter could have dropped one with CI green. The Prismic toolbar was refused by our own policy. The first version of the CSP test searched for `prismic.io` as a substring, and CodeQL was right to refuse it: the test now compares whole sources.
+
+#82 closed #81, which this work found and filed: every Prismic preview opened the home page, because the preview route passed no link resolver. The native starter had fixed that in its #164 and the fix never came across. Porting it was not enough. The resolver named `page` and `catalog_page`, and this repo also renders `frozen_page`, so a frozen page's preview still opened the home page. An existing test asserted exactly that, as correct. The review caught it, not the port.
+
+Not tried against a live Prismic repository.
+
+Usage: recorded in the home base entry for this session (`journal/`, 2026-12-26, starter issues), because one session did three repos.

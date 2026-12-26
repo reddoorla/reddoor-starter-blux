@@ -38,7 +38,8 @@ export const isFrozenSite = Object.keys(frozenArtifacts).length > 0;
  * replacement to pass to `asLink` when a consumer does need one.
  */
 export const linkResolver: prismic.LinkResolverFunction = (doc) => {
-  if ((doc.type === "page" || doc.type === "catalog_page") && doc.uid) {
+  // The types `[uid]/+page.server.ts` renders.
+  if (["page", "catalog_page", "frozen_page"].includes(doc.type) && doc.uid) {
     return doc.uid === "home" ? "/" : `/${doc.uid}`;
   }
   return null;
