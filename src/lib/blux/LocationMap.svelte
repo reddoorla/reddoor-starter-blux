@@ -71,10 +71,10 @@
 
 <div class="w-full">
   {#if key}
-    <div bind:this={mountEl} style:height="600px" class="w-full"></div>
+    <div bind:this={mountEl} class="h-[600px] w-full"></div>
   {:else}
     <!-- No Maps key in this environment (dev/test): keep the layout, skip the API. -->
-    <div data-map-placeholder style:height="600px" class="w-full bg-neutral-100"></div>
+    <div data-map-placeholder class="h-[600px] w-full bg-neutral-100"></div>
   {/if}
   {#if config.toggles.length > 0}
     <!-- The original's map_icon tab bar: equal-width tabs filling the content

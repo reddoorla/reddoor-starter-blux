@@ -107,6 +107,14 @@ production for it. A green Netlify deploy is not the proof; deploys fire on
 pushes too. The native track carries the full three-step version in
 `docs/NEW-SITE.md` (reddoor-starter#129).
 
+## Styling
+
+**Tailwind first, with named exceptions: [docs/styling.md](docs/styling.md).** A
+look is a class on its element, a repeated value is a token in `@theme`, and an
+inline style holds only a value known at run time. Keyframes go in `src/app.css`,
+never in a component's `<style>`, where Svelte renames them and a class cannot
+find them. `src/styling-rules.test.ts` holds the list of exceptions.
+
 ## Tests build; they don't freeze
 
 Tests are how an agent builds against a comp without a human watching:
