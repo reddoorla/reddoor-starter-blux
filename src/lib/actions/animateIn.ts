@@ -60,6 +60,12 @@ function resolveConfig(param: AnimateInParam): ResolvedConfig {
   };
 }
 
+/** app.css's `--ease-fast-slow`, falling back to the v3 name a site's own
+ *  `@theme` may still carry, so the site keeps its own curve; failing both,
+ *  `ease-out` rather than an undefined var(), which makes the whole transition
+ *  `0s` and snaps the reveal. */
+const EASE = "var(--ease-fast-slow, var(--transition-fast-slow, ease-out))";
+
 function applyHidden(node: HTMLElement, cfg: ResolvedConfig) {
   // The attribute is the declarative twin of the two style writes below:
   // app.css hides `[data-reveal]` under `prefers-reduced-motion: no-preference`
@@ -78,8 +84,7 @@ function applyHidden(node: HTMLElement, cfg: ResolvedConfig) {
   node.style.opacity = "0";
   node.style.transform = `translateY(${cfg.translateY})`;
   node.style.transition =
-    `opacity ${cfg.duration}ms var(--transition-fast-slow), ` +
-    `transform ${cfg.duration}ms var(--transition-fast-slow)`;
+    `opacity ${cfg.duration}ms ${EASE}, ` + `transform ${cfg.duration}ms ${EASE}`;
 }
 
 function reveal(node: HTMLElement) {
