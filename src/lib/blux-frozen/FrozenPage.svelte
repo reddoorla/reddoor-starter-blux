@@ -88,7 +88,10 @@
 
     const reduced =
       typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduced && typeof IntersectionObserver !== "undefined") {
+    // The script came over 5s late (app.css's clock ran out), and these blocks
+    // have been visible since first paint: hide nothing.
+    const shownWithoutJs = "revealShown" in document.documentElement.dataset;
+    if (!reduced && !shownWithoutJs && typeof IntersectionObserver !== "undefined") {
       const io = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
