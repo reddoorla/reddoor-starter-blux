@@ -254,7 +254,7 @@ Usage: recorded in the home base entry for this session (`journal/`, 2026-12-26,
 
 **The first version on `<html>` did nothing for images in Safari.** WebKit ignores a keyframe's `to` for a custom property that has no start value, so the image stayed at `blur(40px)` for good while every test, all in Chromium, passed. The keyframes now start from 40px, and a unit test holds that number to the one `.progressive-img` falls back to. With the start value removed, 4 of the browser tests fail in WebKit.
 
-**A frozen page keeps its blocks too.** `FrozenPage` hides every block below the fold again when it mounts; it now leaves them when the page has already shown itself.
+**A frozen page keeps its blocks too.** Its blocks are visible from first paint, and `FrozenPage` hides the ones below the fold when it mounts, to reveal them on scroll. When the script comes over 5 seconds late it now leaves them alone, because someone may be reading.
 
 **A leftover timer is stopped** (reddoorla/hedloc#71): under reduced motion, a server-rendered reveal block removed from the page kept its release timer.
 
