@@ -88,7 +88,9 @@
 
     const reduced =
       typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduced && typeof IntersectionObserver !== "undefined") {
+    // The page showed itself before this script arrived (app.css): hide nothing.
+    const shownWithoutJs = "revealShown" in document.documentElement.dataset;
+    if (!reduced && !shownWithoutJs && typeof IntersectionObserver !== "undefined") {
       const io = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
